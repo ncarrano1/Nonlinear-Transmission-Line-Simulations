@@ -36,6 +36,6 @@ Each section is an inductor in series and a reverse-biased diode to ground. The 
 
 ## More
 
-The [design report](docs/NLTL_Design_Report.pdf) is a five-page PDF summary. [Design details](docs/DETAILS.md) has the full results, methods, assumptions, file guide and references. The silicon carbide diode is the Wolfspeed C3D02065E, modeled from its public datasheet. The main assumptions are its package inductance and the part tolerances. One section was laid out, not the full 24.
+The [design report](docs/NLTL_Design_Report.pdf) is a PDF summary, with a comparison to published circuits. [Design details](docs/DETAILS.md) has the full results, methods, assumptions, file guide and references. The silicon carbide diode is the Wolfspeed C3D02065E, modeled from its public datasheet. The main assumptions are its package inductance and the part tolerances. One section was laid out, not the full 24.
 
 This is an independent study based on openly published circuit theory. The designs do not represent any specific machine or product.
