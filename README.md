@@ -7,7 +7,8 @@ Simulated nonlinear transmission lines (NLTLs) that sharpen rising edges into 50
 | Generic diode, 24 sections | 8 ns | 0.54 ns | 300 V | No, ideal diode |
 | Real SiC diode, direct swap, 24 sections | 8 ns | 0.98 ns | 300 V | No, exceeds ratings |
 | Real SiC diode, redesigned, 6 sections | 8 ns | 2.75 ns | 300 V | Yes |
-| **Real SiC diode, fast, 22 sections, 2 in series** | 8 ns | **1.68 ns** | **300 V** | **Yes** |
+| Real SiC diode, fast, 22 sections, 2 in series | 8 ns | 1.68 ns | 300 V | Yes, before board layout |
+| **Fast design on a real board layout, 24 sections** | 8 ns | **1.72 ns** | **300 V** | **Yes, with extracted strays** |
 | **GaAs chip, 70 sections** | 20 ps | **1.6 ps** | **4.4 V** | **Generic values, in the published range** |
 
 ![Input and output waveforms](results/nltl_basic.png)
@@ -123,14 +124,46 @@ The fast design was rerun in LTspice with effects a real board would add. The ri
 | 40 Ω load | 1.72 ns | 133 V/ns |
 | 60 Ω load | 1.63 ns | 165 V/ns |
 
-Every case stays inside the ratings.
+Every case stays inside the ratings. These cases do not include the capacitance of the diode pads, which turned out to matter more than anything in this table. The next section covers it.
+
+## Board layout
+
+![Section layout and output edge](results/layout.png)
+
+Each diode's cathode tab sits on a large copper pad, and that pad is a capacitor to ground. With the parts chosen above, the board alone can slow the edge from 1.68 ns to almost 6 ns.
+
+Four ways to lay out one section were extracted and simulated. The last column retunes the inductor, damping resistor and number of sections for each layout.
+
+| Layout | Pad capacitance, D1 and D2 | Branch loop | Original parts | Retuned |
+|---|---|---|---|---|
+| One side, 2-layer, solid ground | 2.2 and 2.4 pF | 11.6 nH | 2.32 ns | 1.74 ns, 26 sections |
+| One side, 4-layer, ground 0.2 mm below | 11.9 and 13.0 pF | 4.4 nH | 5.98 ns | 1.73 ns, 30 sections |
+| One side, ground removed under the diodes | 0.9 and 1.1 pF | 16.4 nH | 2.17 ns | 1.94 ns, 26 sections |
+| **One diode on each side** | **0.8 and 0.4 pF** | **9.8 nH** | **1.96 ns** | **1.63 ns, 24 sections** |
+
+- **Removing ground under the pads** cuts capacitance but makes the current loop bigger, so it helps less than expected.
+- **One diode on each side** folds the current back on itself, which keeps both low.
+- **Retuning matters more than the layout.** A plain 2-layer, one-sided board gets within about 0.1 ns once the parts are chosen for it.
+
+The chosen layout is in `kicad/`: one section, 2-layer, 1.6 mm, with a real inductor (Coilcraft 0908SQ-22N, 21.5 nH) and a 10 Ω 1206 resistor. It passes KiCad's electrical and design rule checks with 1.25 mm clearance on the high-voltage nets. The rise time is slightly slower than in the table above because this board uses more damping for rating margin, and its extraction covers more of the copper. Extracted from that file:
+
+| Result, 24 sections | LTspice | Python |
+|---|---|---|
+| Output rise time, 10–90% | 1.72 ns | 1.72 ns |
+| Output peak | 322 V | 320 V |
+| Peak voltage per diode | 179 V | 179 V |
+| Peak dV/dt per diode | 156 V/ns | 156 V/ns |
+
+In 3,000 random cases the rise time was 1.53 to 1.91 ns (1–99%), the worst dV/dt was 193 V/ns, and every case stayed inside the ratings.
+
+**Method:** capacitance comes from a field solver in `python/layout.py`, which is within 4% of the standard microstrip formula. Loop inductance comes from FastHenry. Each diode is modeled as a flat metal strap plus 1.5 nH (assumed) for its bond wire. Coupling between neighboring sections is included and is small, about 0.2 nH.
 
 ## Limitations of the SiC designs
 
 - **Package inductance is assumed:** the datasheet does not give it, so 5 nH per diode is used. From 2 to 10 nH, the 6-section rise time only moves from 2.74 to 2.84 ns, but the fast design moves from 1.52 to 2.00 ns.
 - **Temperature:** only a doubled diode resistance was checked. Capacitance is assumed not to change.
 - **Series diodes:** the models share voltage by capacitance only. Leakage mismatch and balancing resistors are not included.
-- **No board layout:** stray inductance and capacitance were swept, not extracted from a real layout.
+- **Layout:** one section was laid out and extracted, not the full 24-section board. The inside of the diode package is still an assumption.
 - **Not built or measured:** all results are simulated.
 
 ## Picosecond version
@@ -181,6 +214,7 @@ pip install -r requirements.txt
 python python/nltl.py    # generic diode
 python python/sic.py     # real SiC diode
 python python/gaas.py    # picosecond GaAs chip, add --tolerance for the 500-chip run
+python python/layout.py  # board extraction, add --options or --tolerance for the longer runs
 python python/limits.py  # speed limit and tolerance check, needs a C compiler
 ```
 
@@ -196,6 +230,9 @@ Each prints its results and redraws its plot. `limits.py --search` also repeats 
 | `ltspice/nltl_sic_fast.asc` | SiC diode, 2 in series |
 | `ltspice/nltl_gaas.asc` | GaAs chip, picoseconds |
 | `ltspice/board_checks.cir` | Stray, temperature and load checks on the fast design |
+| `ltspice/layout_check.cir` | 24 sections with extracted board strays |
+| `kicad/` | KiCad project for one section |
+| `python/layout.py` | Board extraction and layout comparison |
 | `python/nltl.py` | Python solver, generic design and section sweep |
 | `python/sic.py` | Datasheet fit, SiC designs and ratings check |
 | `python/gaas.py` | Picosecond GaAs design |
@@ -213,7 +250,8 @@ The simulation phase is complete. What's left would make the models more realist
 - [x] Sweep board parasitics, temperature and load
 - [ ] Compare against the manufacturer's SPICE model
 - [x] Add frequency-dependent loss to the GaAs line
-- [ ] Lay out one section and extract its real parasitics
+- [x] Lay out one section and extract its real parasitics
+- [ ] Cross-check the extraction in Q3D
 
 ## Scope
 

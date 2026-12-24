@@ -1,0 +1,13 @@
+(footprint "L_Coilcraft_0908SQ-22N"
+	(version 20241229)
+	(generator "nltl")
+	(layer "F.Cu")
+	(descr "Coilcraft 0908SQ-22N square air core inductor, 21.5 nH, land pattern from document 617")
+	(property "Reference" "REF**" (at 0 -2.5 0) (layer "F.SilkS") (uuid "68796db5-1462-5f5a-8988-f1dca319a62d") (effects (font (size 1 1) (thickness 0.15))))
+	(property "Value" "L_Coilcraft_0908SQ-22N" (at 0 2.5 0) (layer "F.Fab") (uuid "e55e0593-0e30-527d-b34a-aecc9681c40e") (effects (font (size 1 1) (thickness 0.15))))
+	(attr smd)
+		(fp_rect (start -1.66 -1.65) (end 1.66 1.65) (stroke (width 0.05) (type solid)) (fill no) (layer "F.CrtYd") (uuid "4bc4eab7-2ca5-58fe-a42d-5217466a8a9e"))
+		(fp_rect (start -1.283 -1.067) (end 1.283 1.067) (stroke (width 0.1) (type solid)) (fill no) (layer "F.Fab") (uuid "aa4299d6-d24d-578b-880a-9f64a9fd5e6b"))
+		(pad "1" smd rect (at -1.09 0) (size 0.64 2.8) (layers "F.Cu" "F.Mask" "F.Paste") (uuid "30517259-3531-5858-b366-075cb80200c1"))
+		(pad "2" smd rect (at 1.09 0) (size 0.64 2.8) (layers "F.Cu" "F.Mask" "F.Paste") (uuid "8261c3e5-3bcc-5de9-b18c-ef4b72bf2481"))
+)
