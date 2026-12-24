@@ -82,7 +82,7 @@ def gaas_asc():
     for k in range(1, N+1):
         r, c = divmod(k-1, PER); x, y = X0+c*DX, Y0+r*DY
         if c == 0 and r: flag(x, y, f'n{k-1}')
-        part('ind', x, y+16, 'R270', f'L{k}', f"Value {d['L'][k-1]*1e12:.3f}p", f"SpiceLine Rser={d['Rl'][k-1]:.4f} Rpar=1g", win=HW)
+        part('ind', x, y+16, 'R270', f'XL{k}', f"Value LINE L={d['L'][k-1]*1e12:.3f}p MM={d['mm'][k-1]:.5f}", 'Prefix X', win=(HW[0], 'WINDOW 3 0 0 Invisible 0'))
         wire(x+16, y, x, y); wire(x+96, y, x+DX, y)
         xc, xd = x+112, x+176
         wire(xc, y, xc, y+48); part('cap', xc-16, y+48, 'R0', f'C{k}', f"Value {d['Cl'][k-1]*1e15:.4f}f", win=('WINDOW 0 -8 8 Right 1', 'WINDOW 3 24 56 Left 1'))
@@ -94,15 +94,23 @@ def gaas_asc():
     wire(x, y, x+64, y); wire(x+64, y, x+64, y+16)
     part('res', x+48, y, 'R0', 'RLOAD', 'Value {Z0}'); flag(x+64, y+96, 0)
     yt = Y0+(r+1)*DY; T = d['T']; rs1 = 1/(2*np.pi*p['FD']*1e-15*gaas.cavg(p['V']))
+    r0, rk = gaas.line_loss(p)
+    sub = f'.subckt LINE a b\\nL0 a 0x {{L}} Rser={{{r0:.4f}*MM}} Rpar=1g\\n'.replace('0x', 'x0')
+    for j, (rj, pj) in enumerate(zip(rk, gaas.POLES)):
+        z = 'b' if j == len(rk)-1 else f'x{j+1}'
+        sub += f'R{j+1} x{j} {z} {{{rj:.4f}*MM}}\\nL{j+1} x{j} {z} {{{rj/pj*1e15:.4f}f*MM}} Rser=1u Rpar=1g\\n'
+    sub += '.ends'
     text(XS, 48, f'Picosecond NLTL: {N} GaAs Schottky diodes on a chip, tapered', ';', 4)
     text(XS, yt, f".param VPK={p['V']:g} Z0={p['Z0']:g} TR={p['TR']*1e12:g}p TD={p['TD']*1e12:g}p\n"
          f".model GAAS D(Is=1e-17 N=1 Cjo=1f Rs={rs1:.3f} Vj={gaas.VJ} M={gaas.MJ} Fc=0.5)\n"
          f'.tran 0 {T*1e12:.1f}p 0 0.02p\n.options plotwinsize=0')
+    text(XS, yt+192, sub.replace('\\n', '\n'))
     text(1200, yt, f'.meas TRAN Vtop AVG V(n{N}) FROM={T*1e12-3:.1f}p TO={T*1e12:.1f}p\n'
          f'.meas TRAN T10 WHEN V(n{N})=0.1*Vtop RISE=1\n.meas TRAN T90 WHEN V(n{N})=0.9*Vtop RISE=1\n'
          f'.meas TRAN Tr_out PARAM T90-T10\n.meas TRAN Vpeak MAX V(n{N})')
     text(1200, yt+224, 'The number on each diode is its area: 1 = 1 fF at zero bias, with Rs scaling as 1/area.\n'
          'Generic values in the range of published GaAs chips. Not a specific foundry process.\n'
+         'Each LINE block is a length of line: L in pH, MM long, with skin-effect loss from the subcircuit.\n'
          'Rpar=1g turns off the damping LTspice adds to inductors by default, which hides picosecond edges.', ';')
     (ROOT/'ltspice'/'nltl_gaas.asc').write_text('\n'.join(['Version 4', 'SHEET 1 3400 2200']+w+o)+'\n', encoding='ascii')
 

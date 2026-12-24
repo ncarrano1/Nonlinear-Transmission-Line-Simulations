@@ -1,0 +1,175 @@
+* Board checks on nltl_sic_fast.asc: stray L in series with each diode stack, stray C to ground
+* at each node, hot diode, and load mismatch.  Open in LTspice and run; results are in the log.
+* Cases 1-11 are in the order of results/board_checks.csv.
+V1 gen 0 PULSE(0 {2*VPK} {TD} {TR} {TR} {PW})
+Rsrc gen in {Z0}
+L1 in n1 {L}  Rser={RL}
+Rd1 n1 b1 {RDAMP}
+Lb1 b1 d1 {LSTRAY} Rser=1u Rpar=1g
+Cb1 n1 0 {CSTRAY}
+XD1a s1a d1 SIC2A
+XD1b 0 s1a SIC2A
+L2 n1 n2 {L}  Rser={RL}
+Rd2 n2 b2 {RDAMP}
+Lb2 b2 d2 {LSTRAY} Rser=1u Rpar=1g
+Cb2 n2 0 {CSTRAY}
+XD2a s2a d2 SIC2A
+XD2b 0 s2a SIC2A
+L3 n2 n3 {L}  Rser={RL}
+Rd3 n3 b3 {RDAMP}
+Lb3 b3 d3 {LSTRAY} Rser=1u Rpar=1g
+Cb3 n3 0 {CSTRAY}
+XD3a s3a d3 SIC2A
+XD3b 0 s3a SIC2A
+L4 n3 n4 {L}  Rser={RL}
+Rd4 n4 b4 {RDAMP}
+Lb4 b4 d4 {LSTRAY} Rser=1u Rpar=1g
+Cb4 n4 0 {CSTRAY}
+XD4a s4a d4 SIC2A
+XD4b 0 s4a SIC2A
+L5 n4 n5 {L}  Rser={RL}
+Rd5 n5 b5 {RDAMP}
+Lb5 b5 d5 {LSTRAY} Rser=1u Rpar=1g
+Cb5 n5 0 {CSTRAY}
+XD5a s5a d5 SIC2A
+XD5b 0 s5a SIC2A
+L6 n5 n6 {L}  Rser={RL}
+Rd6 n6 b6 {RDAMP}
+Lb6 b6 d6 {LSTRAY} Rser=1u Rpar=1g
+Cb6 n6 0 {CSTRAY}
+XD6a s6a d6 SIC2A
+XD6b 0 s6a SIC2A
+L7 n6 n7 {L}  Rser={RL}
+Rd7 n7 b7 {RDAMP}
+Lb7 b7 d7 {LSTRAY} Rser=1u Rpar=1g
+Cb7 n7 0 {CSTRAY}
+XD7a s7a d7 SIC2A
+XD7b 0 s7a SIC2A
+L8 n7 n8 {L}  Rser={RL}
+Rd8 n8 b8 {RDAMP}
+Lb8 b8 d8 {LSTRAY} Rser=1u Rpar=1g
+Cb8 n8 0 {CSTRAY}
+XD8a s8a d8 SIC2A
+XD8b 0 s8a SIC2A
+L9 n8 n9 {L}  Rser={RL}
+Rd9 n9 b9 {RDAMP}
+Lb9 b9 d9 {LSTRAY} Rser=1u Rpar=1g
+Cb9 n9 0 {CSTRAY}
+XD9a s9a d9 SIC2A
+XD9b 0 s9a SIC2A
+L10 n9 n10 {L}  Rser={RL}
+Rd10 n10 b10 {RDAMP}
+Lb10 b10 d10 {LSTRAY} Rser=1u Rpar=1g
+Cb10 n10 0 {CSTRAY}
+XD10a s10a d10 SIC2A
+XD10b 0 s10a SIC2A
+L11 n10 n11 {L}  Rser={RL}
+Rd11 n11 b11 {RDAMP}
+Lb11 b11 d11 {LSTRAY} Rser=1u Rpar=1g
+Cb11 n11 0 {CSTRAY}
+XD11a s11a d11 SIC2A
+XD11b 0 s11a SIC2A
+L12 n11 n12 {L}  Rser={RL}
+Rd12 n12 b12 {RDAMP}
+Lb12 b12 d12 {LSTRAY} Rser=1u Rpar=1g
+Cb12 n12 0 {CSTRAY}
+XD12a s12a d12 SIC2A
+XD12b 0 s12a SIC2A
+L13 n12 n13 {L}  Rser={RL}
+Rd13 n13 b13 {RDAMP}
+Lb13 b13 d13 {LSTRAY} Rser=1u Rpar=1g
+Cb13 n13 0 {CSTRAY}
+XD13a s13a d13 SIC2A
+XD13b 0 s13a SIC2A
+L14 n13 n14 {L}  Rser={RL}
+Rd14 n14 b14 {RDAMP}
+Lb14 b14 d14 {LSTRAY} Rser=1u Rpar=1g
+Cb14 n14 0 {CSTRAY}
+XD14a s14a d14 SIC2A
+XD14b 0 s14a SIC2A
+L15 n14 n15 {L}  Rser={RL}
+Rd15 n15 b15 {RDAMP}
+Lb15 b15 d15 {LSTRAY} Rser=1u Rpar=1g
+Cb15 n15 0 {CSTRAY}
+XD15a s15a d15 SIC2A
+XD15b 0 s15a SIC2A
+L16 n15 n16 {L}  Rser={RL}
+Rd16 n16 b16 {RDAMP}
+Lb16 b16 d16 {LSTRAY} Rser=1u Rpar=1g
+Cb16 n16 0 {CSTRAY}
+XD16a s16a d16 SIC2A
+XD16b 0 s16a SIC2A
+L17 n16 n17 {L}  Rser={RL}
+Rd17 n17 b17 {RDAMP}
+Lb17 b17 d17 {LSTRAY} Rser=1u Rpar=1g
+Cb17 n17 0 {CSTRAY}
+XD17a s17a d17 SIC2A
+XD17b 0 s17a SIC2A
+L18 n17 n18 {L}  Rser={RL}
+Rd18 n18 b18 {RDAMP}
+Lb18 b18 d18 {LSTRAY} Rser=1u Rpar=1g
+Cb18 n18 0 {CSTRAY}
+XD18a s18a d18 SIC2A
+XD18b 0 s18a SIC2A
+L19 n18 n19 {L}  Rser={RL}
+Rd19 n19 b19 {RDAMP}
+Lb19 b19 d19 {LSTRAY} Rser=1u Rpar=1g
+Cb19 n19 0 {CSTRAY}
+XD19a s19a d19 SIC2A
+XD19b 0 s19a SIC2A
+L20 n19 n20 {L}  Rser={RL}
+Rd20 n20 b20 {RDAMP}
+Lb20 b20 d20 {LSTRAY} Rser=1u Rpar=1g
+Cb20 n20 0 {CSTRAY}
+XD20a s20a d20 SIC2A
+XD20b 0 s20a SIC2A
+L21 n20 n21 {L}  Rser={RL}
+Rd21 n21 b21 {RDAMP}
+Lb21 b21 d21 {LSTRAY} Rser=1u Rpar=1g
+Cb21 n21 0 {CSTRAY}
+XD21a s21a d21 SIC2A
+XD21b 0 s21a SIC2A
+L22 n21 n22 {L}  Rser={RL}
+Rd22 n22 b22 {RDAMP}
+Lb22 b22 d22 {LSTRAY} Rser=1u Rpar=1g
+Cb22 n22 0 {CSTRAY}
+XD22a s22a d22 SIC2A_MON
+XD22b 0 s22a SIC2A
+RLOAD n22 0 {RLD}
+.param VPK=300 Z0=50
+.param TR=10n PW=60n TD=5n
+.param CJ0=169.3p VJ=2.187 MJ=0.7912 CPAR=5.754p
+.param  LPK=5n RL=0.05 RDAMP=15.0
+.param L=24n
+.model DSIC D(Is=1e-16 N=1 Rs={RSD} Cjo={CJ0} Vj={VJ} M={MJ} Fc=0.5)
+.subckt SIC2A a k
+D1 a x DSIC
+CP a x {CPAR}
+LP x k {LPK}
+.ends
+.global vj
+.subckt SIC2A_MON a k
+D1 a x DSIC
+CP a x {CPAR}
+LP x k {LPK}
+E1 vj 0 x a 1
+.ends
+.step param CASE list 1 2 3 4 5 6 7 8 9 10 11
+.param LSTRAY=table(CASE,1,0.001n,2,1n,3,2n,4,4n,5,0.001n,6,0.001n,7,0.001n,8,2n,9,0.001n,10,0.001n,11,0.001n)
+.param CSTRAY=table(CASE,1,0.001p,2,0.001p,3,0.001p,4,0.001p,5,0.5p,6,1p,7,2p,8,1p,9,0.001p,10,0.001p,11,0.001p)
+.param RSD=table(CASE,1,0.225,2,0.225,3,0.225,4,0.225,5,0.225,6,0.225,7,0.225,8,0.225,9,0.45,10,0.225,11,0.225)
+.param RLD=table(CASE,1,50,2,50,3,50,4,50,5,50,6,50,7,50,8,50,9,50,10,40,11,60)
+.tran 0 160n 0 20p
+.options plotwinsize=0
+.meas TRAN Tr_gen TRIG V(gen)=0.2*VPK RISE=1 TARG V(gen)=1.8*VPK RISE=1
+.meas TRAN Vsettle AVG V(n22) FROM=60n TO=70n
+.meas TRAN T10 WHEN V(n22)=0.1*Vsettle RISE=1
+.meas TRAN T90 WHEN V(n22)=0.9*Vsettle RISE=1
+.meas TRAN Tr_out PARAM T90-T10
+.meas TRAN Vpeak MAX V(n22)
+.meas TRAN Vtop AVG V(n22) FROM=40n TO=70n
+.meas TRAN Vdiode_max MAX V(vj)
+.meas TRAN dVdt_max MAX D(V(vj))
+.meas TRAN L_used PARAM L
+.backanno
+.end

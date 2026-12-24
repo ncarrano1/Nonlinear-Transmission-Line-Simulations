@@ -8,7 +8,7 @@ Simulated nonlinear transmission lines (NLTLs) that sharpen rising edges into 50
 | Real SiC diode, direct swap, 24 sections | 8 ns | 0.98 ns | 300 V | No, exceeds ratings |
 | Real SiC diode, redesigned, 6 sections | 8 ns | 2.75 ns | 300 V | Yes |
 | **Real SiC diode, fast, 22 sections, 2 in series** | 8 ns | **1.68 ns** | **300 V** | **Yes** |
-| **GaAs chip, 70 sections** | 20 ps | **1.46 ps** | **3.6 V** | **Generic values, in the published range** |
+| **GaAs chip, 70 sections** | 20 ps | **1.6 ps** | **4.4 V** | **Generic values, in the published range** |
 
 ![Input and output waveforms](results/nltl_basic.png)
 
@@ -105,12 +105,32 @@ Each design was run 3,000 times with random part values: diode capacitance ±10%
 | **22 sections, 24 nH, 15 Ω** | **1.55–1.85 ns** | **190 V/ns** | **100%** |
 | 22 sections, 22 nH, 12 Ω | 1.44–1.75 ns | 204 V/ns | 99.8% |
 
+### Board checks
+
+The fast design was rerun in LTspice with effects a real board would add. The rise times here are relative to the settled output, 297 V.
+
+| Case | Rise time | Peak dV/dt per diode |
+|---|---|---|
+| Baseline | 1.67 ns | 150 V/ns |
+| +1 nH stray per section | 1.70 ns | 150 V/ns |
+| +2 nH stray per section | 1.74 ns | 149 V/ns |
+| +4 nH stray per section | 1.80 ns | 147 V/ns |
+| +0.5 pF stray per section | 1.70 ns | 146 V/ns |
+| +1 pF stray per section | 1.73 ns | 142 V/ns |
+| +2 pF stray per section | 1.79 ns | 134 V/ns |
+| +2 nH and +1 pF per section | 1.79 ns | 141 V/ns |
+| Diode resistance doubled (hot) | 1.68 ns | 149 V/ns |
+| 40 Ω load | 1.72 ns | 133 V/ns |
+| 60 Ω load | 1.63 ns | 165 V/ns |
+
+Every case stays inside the ratings.
+
 ## Limitations of the SiC designs
 
 - **Package inductance is assumed:** the datasheet does not give it, so 5 nH per diode is used. From 2 to 10 nH, the 6-section rise time only moves from 2.74 to 2.84 ns, but the fast design moves from 1.52 to 2.00 ns.
-- **Temperature is not included.**
+- **Temperature:** only a doubled diode resistance was checked. Capacitance is assumed not to change.
 - **Series diodes:** the models share voltage by capacitance only. Leakage mismatch and balancing resistors are not included.
-- **No board layout:** trace and inductor parasitics are not included, and they matter more for the fast design's 24 nH sections.
+- **No board layout:** stray inductance and capacitance were swept, not extracted from a real layout.
 - **Not built or measured:** all results are simulated.
 
 ## Picosecond version
@@ -121,29 +141,34 @@ Picosecond edges need a different technology: GaAs Schottky diodes built directl
 
 The model has 70 diodes along a high-impedance line. Diodes and spacing shrink toward the output (zero-bias capacitance 69 to 4.6 fF, spacing 171 to 11 µm), so the line can carry a faster edge as the edge sharpens.
 
+Line loss includes the skin effect, for gold with an effective width of 10 µm (assumed).
+
 | Quantity | LTspice | Python |
 |---|---|---|
-| Output rise time, 10–90% | 1.46 ps | 1.45 ps |
-| Settled output | 3.65 V | 3.65 V |
-| Output peak | 4.45 V | 4.45 V |
+| Output rise time, 10–90% | 1.63 ps | 1.63 ps |
+| Settled output | 4.39 V | 4.39 V |
+| Output peak | 4.43 V | 4.43 V |
 
-With fixed capacitors, the same line gives 21.5 ps.
+With fixed capacitors, the same line gives 24.9 ps.
 
 What limits it, from the Python model:
 
 | Change | Rise time |
 |---|---|
-| Base design, 5 V drive, 1.7 THz diodes | 1.45 ps |
-| 7 V drive | 1.02 ps |
-| 5 THz diodes | 0.78 ps |
-| No line resistance | 1.05 ps |
-| Twice the line resistance | 2.05 ps |
+| Base design, 5 V drive, 1.7 THz diodes | 1.63 ps |
+| 7 V drive | 1.13 ps |
+| 5 THz diodes | 0.83 ps |
+| 1 THz diodes | 2.90 ps |
+| Lower line loss, 20 µm effective width | 1.29 ps |
+| Higher line loss, 7 µm effective width | 2.21 ps |
+
+**Tolerance:** 500 random chips gave 1.31 to 2.09 ps (1–99%), with a median of 1.62 ps. Assumed ranges: diode capacitance ±10% per chip and ±2% per diode, diode resistance ±15%, line loss ±20%.
 
 Published chips land in the same range: 1.3 ps with 1.7 THz diodes [3], 0.93 ps at 7.2 V [4], and 0.68 ps at 3.7 V [5]. This model is not a copy of any of them.
 
-**LTspice note:** LTspice adds a damping resistor across inductors by default. At this scale it smears the edge to 16.6 ps. The schematic sets `Rpar=1g` on every inductor to turn it off.
+**LTspice note:** LTspice adds a damping resistor across inductors by default. At this scale it smears the edge to 20 ps. The schematic sets `Rpar=1g` on every inductor to turn it off.
 
-**Limitations:** line resistance is a constant 5 Ω/mm (assumed), while real skin-effect loss rises with frequency. Carrier velocity limits in the diodes, coupling into the chip surface and process variation are not included.
+**Limitations:** the conductor width that sets the loss is assumed, not taken from a layout. Carrier velocity limits in the diodes, coupling into the chip surface and process variation are not included.
 
 ## Running it
 
@@ -155,7 +180,7 @@ Published chips land in the same range: 1.3 ps with 1.7 THz diodes [3], 0.93 ps 
 pip install -r requirements.txt
 python python/nltl.py    # generic diode
 python python/sic.py     # real SiC diode
-python python/gaas.py    # picosecond GaAs chip
+python python/gaas.py    # picosecond GaAs chip, add --tolerance for the 500-chip run
 python python/limits.py  # speed limit and tolerance check, needs a C compiler
 ```
 
@@ -170,6 +195,7 @@ Each prints its results and redraws its plot. `limits.py --search` also repeats 
 | `ltspice/nltl_sic_rated.asc` | SiC diode, redesigned |
 | `ltspice/nltl_sic_fast.asc` | SiC diode, 2 in series |
 | `ltspice/nltl_gaas.asc` | GaAs chip, picoseconds |
+| `ltspice/board_checks.cir` | Stray, temperature and load checks on the fast design |
 | `python/nltl.py` | Python solver, generic design and section sweep |
 | `python/sic.py` | Datasheet fit, SiC designs and ratings check |
 | `python/gaas.py` | Picosecond GaAs design |
@@ -177,14 +203,17 @@ Each prints its results and redraws its plot. `limits.py --search` also repeats 
 | `python/make_asc.py` | Generates the schematics from the Python parameters |
 | `results/` | Plots and the LTspice points used in them |
 
-## Next steps
+## Status
+
+The simulation phase is complete. What's left would make the models more realistic:
 
 - [x] Replace the generic diode with a real SiC Schottky
 - [x] Reduce the ringing and internal overvoltage
 - [x] Check part tolerance
-- [ ] Add board layout parasitics
+- [x] Sweep board parasitics, temperature and load
 - [ ] Compare against the manufacturer's SPICE model
-- [ ] Add frequency-dependent loss to the GaAs line
+- [x] Add frequency-dependent loss to the GaAs line
+- [ ] Lay out one section and extract its real parasitics
 
 ## Scope
 

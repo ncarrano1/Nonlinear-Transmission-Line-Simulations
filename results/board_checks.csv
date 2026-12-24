@@ -1,0 +1,12 @@
+case,rise_ns,peak_V,diode_V,diode_dVdt_V_per_ns
+Baseline,1.668,307,164,150
++1 nH stray per section,1.702,308,167,150
++2 nH stray per section,1.736,311,169,149
++4 nH stray per section,1.802,316,174,147
++0.5 pF stray per section,1.697,307,162,146
++1 pF stray per section,1.727,307,160,142
++2 pF stray per section,1.788,307,157,134
++2 nH and +1 pF per section,1.792,309,165,141
+Diode resistance doubled (hot),1.681,307,163,149
+40 ohm load,1.72,269,144,133
+60 ohm load,1.629,339,180,165
