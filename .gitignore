@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.DS_Store
+
+# LTspice outputs
+*.raw
+*.log
+*.net
+*.fft
+*.plt
