@@ -6,7 +6,8 @@ Simulated nonlinear transmission lines (NLTLs) that sharpen an 8 ns rising edge 
 |---|---|---|
 | Generic diode, 24 sections | 0.54 ns | Not a real part |
 | Real SiC diode, direct swap, 24 sections | 0.98 ns | No |
-| **Real SiC diode, redesigned, 6 sections** | **2.75 ns** | **Yes** |
+| Real SiC diode, redesigned, 6 sections | 2.75 ns | Yes |
+| **Real SiC diode, fast, 22 sections, 2 in series** | **1.68 ns** | **Yes** |
 
 ![Input and output waveforms](results/nltl_basic.png)
 
@@ -63,33 +64,57 @@ The diode is the Wolfspeed C3D02065E, a 650 V, 2 A SiC Schottky. Its model is fi
 
 ![Output edges and diode stress](results/nltl_sic.png)
 
-Swapping this diode into the 24-section line gives a fast edge but overstresses the diode. The redesign uses fewer sections, two diodes in parallel and a damping resistor in each section.
+Swapping this diode into the 24-section line gives a fast edge but overstresses the diode. The first redesign uses fewer sections, two diodes in parallel and a damping resistor in each section. The fast version puts two diodes in series, so each one sees half the voltage and half the dV/dt.
 
-| LTspice result | Limit | Direct swap | Redesigned |
-|---|---|---|---|
-| Sections | | 24 | 6 |
-| Diodes per section | | 1 | 2 |
-| Inductor | | 41 nH | 82 nH |
-| Damping resistor | | none | 6.2 Ω |
-| Output rise time, 10–90% | | 0.98 ns | 2.75 ns |
-| Output peak | | 450 V | 305 V |
-| Peak diode voltage | 650 V | 650 V | 330 V |
-| Peak diode dV/dt | 200 V/ns | 802 V/ns | 158 V/ns |
+| LTspice result | Limit | Direct swap | Redesigned | Fast |
+|---|---|---|---|---|
+| Sections | | 24 | 6 | 22 |
+| Diodes per section | | 1 | 2 parallel | 2 series |
+| Total diodes | | 24 | 12 | 44 |
+| Inductor | | 41 nH | 82 nH | 24 nH |
+| Damping resistor | | none | 6.2 Ω | 15 Ω |
+| Output rise time, 10–90% | | 0.98 ns | 2.75 ns | 1.68 ns |
+| Output peak | | 450 V | 305 V | 307 V |
+| Peak voltage per diode | 650 V | 650 V | 330 V | 164 V |
+| Peak dV/dt per diode | 200 V/ns | 802 V/ns | 158 V/ns | 150 V/ns |
 
 The Python solver agrees within about 1.5% on every simulated value in this table.
 
-**Why it slows down:** the sharpened edge is itself a dV/dt stress. At 300 V, 200 V/ns corresponds to a 10–90% edge of at least $0.8 \times 300 / 200 = 1.2$ ns. Voltages inside the line run higher than at the output, so the practical limit is slower than that.
+**Why it slows down:** the sharpened edge is itself a dV/dt stress. With one diode across the full 300 V, 200 V/ns corresponds to a 10–90% edge of at least $0.8 \times 300 / 200 = 1.2$ ns. Voltages inside the line run higher than at the output, so the practical limit is slower than that. Diodes in series get around this by splitting the voltage.
 
-### Limitations
+## Speed limit
 
-- **Package inductance is assumed:** the datasheet does not give it, so 5 nH per diode is used. From 2 to 10 nH, the redesign's rise time only moves from 2.74 to 2.84 ns.
-- **Typical values only:** part tolerance and temperature are not included.
-- **No board layout:** trace and inductor parasitics are not included.
+![Fastest rise time against stack height and package inductance](results/limits.png)
+
+A numerical search looked for the fastest edge at 300 V that kept each diode at or below 165 V/ns and 520 V, with at most 10% overshoot and no dip below 90%.
+
+- **One diode deep:** about 2 ns. The dV/dt rating sets the limit, and lower package inductance does not help.
+- **Two in series:** about 1.6 ns with 5 nH packages. More diodes in series give no real gain, because package inductance becomes the limit.
+- **Low-inductance packages:** at 1 nH, four in series reach about 0.85 ns, but that takes 172 diodes.
+
+These are the best designs found, not a proven minimum.
+
+### Tolerance check
+
+Each design was run 3,000 times with random part values: diode capacitance ±10% by lot and ±10% by part, inductors and resistors ±5%, package inductance ±30%, load ±2%. These ranges are assumed.
+
+| Design | Rise time, 1–99% | Worst dV/dt | Inside ratings |
+|---|---|---|---|
+| 6 sections | 2.63–2.96 ns | 176 V/ns | 100% |
+| **22 sections, 24 nH, 15 Ω** | **1.55–1.85 ns** | **190 V/ns** | **100%** |
+| 22 sections, 22 nH, 12 Ω | 1.44–1.75 ns | 204 V/ns | 99.8% |
+
+## Limitations of the SiC designs
+
+- **Package inductance is assumed:** the datasheet does not give it, so 5 nH per diode is used. From 2 to 10 nH, the 6-section rise time only moves from 2.74 to 2.84 ns, but the fast design moves from 1.52 to 2.00 ns.
+- **Temperature is not included.**
+- **Series diodes:** the models share voltage by capacitance only. Leakage mismatch and balancing resistors are not included.
+- **No board layout:** trace and inductor parasitics are not included, and they matter more for the fast design's 24 nH sections.
 - **Not built or measured:** all results are simulated.
 
 ## Running it
 
-**LTspice:** open a schematic in `ltspice/`, run it, and plot `V(gen)` and the last node (`V(n24)` or `V(n6)`). In the SiC versions, `V(vj)` is the voltage across the most stressed diode. The settings are the `.param` lines on the schematic. The measurements appear in the log.
+**LTspice:** open a schematic in `ltspice/`, run it, and plot `V(gen)` and the last node (`V(n24)`, `V(n22)` or `V(n6)`). In the SiC versions, `V(vj)` is the voltage across the most stressed diode. The settings are the `.param` lines on the schematic. The measurements appear in the log.
 
 **Python:**
 
@@ -97,9 +122,10 @@ The Python solver agrees within about 1.5% on every simulated value in this tabl
 pip install -r requirements.txt
 python python/nltl.py    # generic diode
 python python/sic.py     # real SiC diode
+python python/limits.py  # speed limit and tolerance check, needs a C compiler
 ```
 
-Each prints its results and redraws its plot. To change a design, edit `P` in `nltl.py` (12 or more sections) or `DIRECT` and `RATED` in `sic.py`, then run `python python/make_asc.py` to regenerate the schematics.
+Each prints its results and redraws its plot. `limits.py --search` also repeats the design search, which takes much longer. To change a design, edit `P` in `nltl.py` (12 or more sections) or `DIRECT`, `RATED` and `FAST` in `sic.py`, then run `python python/make_asc.py` to regenerate the schematics.
 
 ## Files
 
@@ -108,8 +134,10 @@ Each prints its results and redraws its plot. To change a design, edit `P` in `n
 | `ltspice/nltl_basic.asc` | Generic diode |
 | `ltspice/nltl_sic_direct.asc` | SiC diode, direct swap |
 | `ltspice/nltl_sic_rated.asc` | SiC diode, redesigned |
+| `ltspice/nltl_sic_fast.asc` | SiC diode, 2 in series |
 | `python/nltl.py` | Python solver, generic design and section sweep |
 | `python/sic.py` | Datasheet fit, SiC designs and ratings check |
+| `python/limits.py`, `python/nltl_fast.c` | Speed limit search and tolerance check |
 | `python/make_asc.py` | Generates the schematics from the Python parameters |
 | `results/` | Plots and the LTspice points used in them |
 
@@ -117,7 +145,8 @@ Each prints its results and redraws its plot. To change a design, edit `P` in `n
 
 - [x] Replace the generic diode with a real SiC Schottky
 - [x] Reduce the ringing and internal overvoltage
-- [ ] Add part tolerance and layout parasitics
+- [x] Check part tolerance
+- [ ] Add board layout parasitics
 - [ ] Compare against the manufacturer's SPICE model
 
 ## Scope

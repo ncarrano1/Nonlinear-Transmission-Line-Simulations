@@ -33,7 +33,7 @@ def src(t, p):
     return 2*p['V']*np.interp(t, [a, a+r, a+r+w, a+2*r+w], [0, 1, 1, 0])
 
 def simulate(p, linear=False, L=None, npts=14001, rtol=1e-7, full=False):
-    N = p['N']; L = L or design(p)['L']; Ce = qeff(p); Vt = 0.025852
+    N = p['N']; L = L or design(p)['L']; Ce = qeff(p); Vt = 0.025852*p.get('SERIES', 1)
     def cap(v):
         if linear: return np.full_like(v, Ce)
         x = 1+v/p['VJ']                       # reverse voltage positive
