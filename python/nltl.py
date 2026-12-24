@@ -1,7 +1,8 @@
 """Basic NLTL edge sharpener: independent Python solver (no SPICE).
 
-State per section: inductor current i[k] and diode junction charge, carried as
-junction voltage vj[k].  C(V) = CJ0/(1+V/VJ)^M for reverse bias V.
+States: inductor current i[k] and diode junction voltage vj[k] per section, plus
+the last diode's current when package inductance is included.
+C(V) = CJ0/(1+V/VJ)^M + CP for reverse bias V.
 """
 from pathlib import Path
 
@@ -12,17 +13,18 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # Generic textbook values, not a real part.
 P = dict(N=24, CJ0=100e-12, VJ=1.0, M=0.5, IS=1e-15, RS=1.0, RL=0.05,
+         CP=0.0, LPK=0.0,
          V=300.0, Z0=50.0, TR=10e-9, PW=60e-9, TD=5e-9, TSTOP=140e-9)
 
 def qeff(p):
     """Large-signal capacitance Q(V)/V for a step from 0 to V."""
     V, VJ, M = p['V'], p['VJ'], p['M']
-    return p['CJ0']*VJ/(1-M)*((1+V/VJ)**(1-M)-1)/V
+    return p['CJ0']*VJ/(1-M)*((1+V/VJ)**(1-M)-1)/V + p['CP']
 
 def design(p):
     Ce = qeff(p); L = p['Z0']**2*Ce
-    Cv = p['CJ0']/(1+p['V']/p['VJ'])**p['M']
-    t0, t1 = np.sqrt(L*p['CJ0']), np.sqrt(L*Cv)
+    Cv = p['CJ0']/(1+p['V']/p['VJ'])**p['M'] + p['CP']
+    t0, t1 = np.sqrt(L*(p['CJ0']+p['CP'])), np.sqrt(L*Cv)
     return dict(Ceff=Ce, L=L, Cv=Cv, t_foot=t0, t_top=t1, t_shock=np.sqrt(L*Ce),
                 squeeze=t0-t1, f_bragg=1/(np.pi*t1))
 
@@ -30,7 +32,7 @@ def src(t, p):
     a, r, w = p['TD'], p['TR'], p['PW']
     return 2*p['V']*np.interp(t, [a, a+r, a+r+w, a+2*r+w], [0, 1, 1, 0])
 
-def simulate(p, linear=False, L=None, npts=14001, rtol=1e-7):
+def simulate(p, linear=False, L=None, npts=14001, rtol=1e-7, full=False):
     N = p['N']; L = L or design(p)['L']; Ce = qeff(p); Vt = 0.025852
     def cap(v):
         if linear: return np.full_like(v, Ce)
@@ -38,24 +40,47 @@ def simulate(p, linear=False, L=None, npts=14001, rtol=1e-7):
         c = p['CJ0']/np.maximum(x, .5)**p['M']
         lo = x < .5                           # SPICE FC=0.5 linear extension
         c = np.where(lo, p['CJ0']/.5**(1+p['M'])*(1-.5*(1+p['M'])-p['M']*v/p['VJ']), c)
-        return c
-    def nodes(i, vj):
-        out = np.append(i[1:], 0.0)
-        v = vj + p['RS']*(i-out)
-        v[-1] = (vj[-1]+p['RS']*i[-1])/(1+p['RS']/p['Z0'])
-        out[-1] = v[-1]/p['Z0']
-        return v, out
+        return c + p['CP']
+    RS, RL, Z0, LP = p['RS'], p['RL'], p['Z0'], p['LPK']
+    # Constant inductance matrix.  Branch currents: i[0..N-1], then the last
+    # diode's current, which is independent only when LPK > 0.
+    A = np.diag(np.full(N+1, L+2*LP)) - LP*(np.eye(N+1, k=1)+np.eye(N+1, k=-1))
+    A[0, 0] = L+LP; A[N-1] = 0; A[N] = 0
+    A[N-1, N-1] = L; A[N, N] = LP or 1.0
+    if N > 1: A[N-1, N-1] += LP; A[N-1, N-2] = -LP
+    Ai = np.linalg.inv(A)
+    def unpack(y):
+        i, vj = y[:N], y[N:2*N]
+        if LP: idN = y[2*N]
+        else:  idN = i[-1] - (vj[-1]+RS*i[-1])/(1+RS/Z0)/Z0
+        idio = np.append(i[:-1]-i[1:], idN)       # current into each diode
+        return i, vj, idio
+    def derivs(t, y):
+        i, vj, idio = unpack(y)
+        e = vj + RS*idio                          # voltage behind package inductance
+        vN = Z0*(i[-1]-idio[-1]) if LP else e[-1]
+        rhs = np.empty(N+1)
+        rhs[0] = src(t, p)-Z0*i[0]-e[0]
+        rhs[1:N-1] = e[:N-2]-e[1:N-1]
+        rhs[N-1] = e[N-2]-vN
+        rhs[:N] -= RL*i
+        rhs[N] = vN-e[-1] if LP else 0.0
+        return i, vj, idio, e, vN, Ai@rhs
     def f(t, y):
-        i, vj = y[:N], y[N:]
-        v, out = nodes(i, vj)
-        up = np.concatenate(([src(t, p)-p['Z0']*i[0]], v[:-1]))
-        idio = 0 if linear else p['IS']*(np.exp(np.clip(-vj/Vt, -50, 60))-1)
-        return np.concatenate(((up-v-p['RL']*i)/L, (i-out+idio)/cap(vj)))
+        i, vj, idio, e, vN, di = derivs(t, y)
+        leak = 0 if linear else p['IS']*(np.exp(np.clip(-vj/Vt, -50, 60))-1)
+        out = np.concatenate((di[:N], (idio+leak)/cap(vj)))
+        return np.append(out, di[N]) if LP else out
     t = np.linspace(0, p['TSTOP'], npts)
-    s = solve_ivp(f, (0, t[-1]), np.zeros(2*N), t_eval=t, method='LSODA', rtol=rtol, atol=1e-8, max_step=.2e-9)
+    s = solve_ivp(f, (0, t[-1]), np.zeros(2*N+(LP > 0)), t_eval=t, method='LSODA',
+                  rtol=rtol, atol=1e-8, max_step=.2e-9)
     assert s.success, s.message
-    v = np.array([nodes(s.y[:N, k], s.y[N:, k])[0] for k in range(len(t))]).T
-    vin = src(t, p)-p['Z0']*s.y[0]
+    v = np.empty((N, len(t)))
+    for k in range(len(t)):
+        i, vj, idio, e, vN, di = derivs(t[k], s.y[:, k])
+        v[:-1, k] = e[:-1] + LP*(di[:N-1]-di[1:N]); v[-1, k] = vN
+    vin = src(t, p)-Z0*s.y[0]
+    if full: return t, vin, v, s.y[N:2*N]         # also junction voltages
     return t, vin, v
 
 def rise(t, v, V):
