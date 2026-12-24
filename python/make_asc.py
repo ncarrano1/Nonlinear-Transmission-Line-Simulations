@@ -4,12 +4,16 @@ nltl_basic.asc       generic diode            (parameters in nltl.py, N >= 12)
 nltl_sic_direct.asc  C3D02065E, direct swap   (parameters in sic.py)
 nltl_sic_rated.asc   C3D02065E, redesigned    (parameters in sic.py)
 nltl_sic_fast.asc    C3D02065E, 2 in series   (parameters in sic.py)
+nltl_gaas.asc        GaAs chip, picoseconds   (parameters in gaas.py)
 """
+import numpy as np
+
+import gaas
 from nltl import P, ROOT
 from sic import DIODE, DIRECT, FAST, RATED
 
 HW = ('WINDOW 0 32 56 VTop 2', 'WINDOW 3 5 56 VBottom 2')
-X0, Y0 = 192, 160
+X0, Y0, XS = 192, 160, -288               # first section, and the source
 
 def schematic(fname, title, N, parallel, damp, params, model, meas, note, tstop, sub=False, watch=0, series=1):
     PER, DX = 12, 160 if parallel == 1 else 288
@@ -24,12 +28,12 @@ def schematic(fname, title, N, parallel, damp, params, model, meas, note, tstop,
         o.extend(extra)
     def diode(x, y, name, val, gnd=True):                 # cathode at (x, y), anode grounded
         part('diode', x+16, y+64, 'R180', name, val, ('SYMATTR Prefix X',) if sub else (),
-             ('WINDOW 0 -8 32 Left 2', 'WINDOW 3 0 0 Invisible 0'))
+             ('WINDOW 0 -8 32 Right 2', 'WINDOW 3 0 0 Invisible 0'))
         if gnd: flag(x, y+64, 0)
-    part('voltage', -64, Y0, 'R0', 'V1', 'PULSE(0 {2*VPK} {TD} {TR} {TR} {PW})', win=('WINDOW 3 -32 160 Left 2',))
-    wire(-64, Y0, -64, Y0+16); flag(-64, Y0, 'gen'); flag(-64, Y0+96, 0)
+    part('voltage', XS, Y0, 'R0', 'V1', 'PULSE(0 {2*VPK} {TD} {TR} {TR} {PW})', win=('WINDOW 3 -32 160 Left 2',))
+    wire(XS, Y0, XS, Y0+16); flag(XS, Y0, 'gen'); flag(XS, Y0+96, 0)
     part('res', -16, Y0+16, 'R270', 'Rsrc', '{Z0}', win=HW)
-    wire(-64, Y0, 0, Y0); wire(80, Y0, X0, Y0); flag(128, Y0, 'in')
+    wire(XS, Y0, 0, Y0); wire(80, Y0, X0, Y0); flag(128, Y0, 'in')
     for k in range(1, N+1):
         r, c = divmod(k-1, PER); x, y = X0+c*DX, Y0+r*DY
         if c == 0 and r: flag(x, y, f'n{k-1}')
@@ -56,11 +60,51 @@ def schematic(fname, title, N, parallel, damp, params, model, meas, note, tstop,
     part('res', x+48, y, 'R0', 'RLOAD', '{Z0}'); flag(x+64, y+96, 0)
     yt = Y0+(r+1)*DY
     def text(x, y, s, kind='!', sz=2): o.append(f'TEXT {x} {y} Left {sz} {kind}' + s.replace('\n', '\\n'))
-    text(-96, 48, title, ';', 4)
-    text(-96, yt, params)
-    text(-96, yt+32*(params.count('\n')+2), model+f'\n.tran 0 {tstop} 0 20p\n.options plotwinsize=0')
+    text(XS, 48, title, ';', 4)
+    text(XS, yt, params)
+    text(XS, yt+32*(params.count('\n')+2), model+f'\n.tran 0 {tstop} 0 20p\n.options plotwinsize=0')
     text(1000, yt, meas); text(1000, yt+32*(meas.count('\n')+3), note, ';')
     (ROOT/'ltspice'/fname).write_text('\n'.join(['Version 4', 'SHEET 1 2500 1200']+w+o)+'\n', encoding='ascii')
+
+def gaas_asc():
+    d = gaas.design(); p = d['p']; N = p['N']; PER, DX, DY = 14, 208, 304
+    o, w = [], []
+    def wire(*a): w.append('WIRE %d %d %d %d' % a)
+    def flag(x, y, n): w.append(f'FLAG {x} {y} {n}')
+    def part(sym, x, y, rot, name, *attrs, win=()):
+        o.append(f'SYMBOL {sym} {x} {y} {rot}'); o.extend(win); o.append(f'SYMATTR InstName {name}')
+        o.extend(f'SYMATTR {a}' for a in attrs)
+    def text(x, y, s, kind='!', sz=2): o.append(f'TEXT {x} {y} Left {sz} {kind}' + s.replace('\n', '\\n'))
+    part('voltage', XS, Y0, 'R0', 'V1', 'Value PULSE(0 {2*VPK} {TD} {TR} {TR} 1n)', win=('WINDOW 3 -32 160 Left 2',))
+    wire(XS, Y0, XS, Y0+16); flag(XS, Y0, 'gen'); flag(XS, Y0+96, 0)
+    part('res', -16, Y0+16, 'R270', 'Rsrc', 'Value {Z0}', win=HW)
+    wire(XS, Y0, 0, Y0); wire(80, Y0, X0, Y0); flag(128, Y0, 'in')
+    for k in range(1, N+1):
+        r, c = divmod(k-1, PER); x, y = X0+c*DX, Y0+r*DY
+        if c == 0 and r: flag(x, y, f'n{k-1}')
+        part('ind', x, y+16, 'R270', f'L{k}', f"Value {d['L'][k-1]*1e12:.3f}p", f"SpiceLine Rser={d['Rl'][k-1]:.4f} Rpar=1g", win=HW)
+        wire(x+16, y, x, y); wire(x+96, y, x+DX, y)
+        xc, xd = x+112, x+176
+        wire(xc, y, xc, y+48); part('cap', xc-16, y+48, 'R0', f'C{k}', f"Value {d['Cl'][k-1]*1e15:.4f}f", win=('WINDOW 0 -8 8 Right 1', 'WINDOW 3 24 56 Left 1'))
+        flag(xc, y+112, 0)
+        wire(xd, y, xd, y+48)
+        part('diode', xd+16, y+112, 'R180', f'D{k}', 'Value GAAS', f"Value2 {d['CJ'][k-1]*1e15:.4f}", win=('WINDOW 0 -8 56 Left 1', 'WINDOW 3 0 0 Invisible 0', 'WINDOW 123 0 0 Invisible 0'))
+        flag(xd, y+112, 0); flag(x+DX if (c == PER-1 or k == N) else xc, y, f'n{k}')
+    r, c = divmod(N-1, PER); x, y = X0+(c+1)*DX, Y0+r*DY
+    wire(x, y, x+64, y); wire(x+64, y, x+64, y+16)
+    part('res', x+48, y, 'R0', 'RLOAD', 'Value {Z0}'); flag(x+64, y+96, 0)
+    yt = Y0+(r+1)*DY; T = d['T']; rs1 = 1/(2*np.pi*p['FD']*1e-15*gaas.cavg(p['V']))
+    text(XS, 48, f'Picosecond NLTL: {N} GaAs Schottky diodes on a chip, tapered', ';', 4)
+    text(XS, yt, f".param VPK={p['V']:g} Z0={p['Z0']:g} TR={p['TR']*1e12:g}p TD={p['TD']*1e12:g}p\n"
+         f".model GAAS D(Is=1e-17 N=1 Cjo=1f Rs={rs1:.3f} Vj={gaas.VJ} M={gaas.MJ} Fc=0.5)\n"
+         f'.tran 0 {T*1e12:.1f}p 0 0.02p\n.options plotwinsize=0')
+    text(1200, yt, f'.meas TRAN Vtop AVG V(n{N}) FROM={T*1e12-3:.1f}p TO={T*1e12:.1f}p\n'
+         f'.meas TRAN T10 WHEN V(n{N})=0.1*Vtop RISE=1\n.meas TRAN T90 WHEN V(n{N})=0.9*Vtop RISE=1\n'
+         f'.meas TRAN Tr_out PARAM T90-T10\n.meas TRAN Vpeak MAX V(n{N})')
+    text(1200, yt+224, 'The number on each diode is its area: 1 = 1 fF at zero bias, with Rs scaling as 1/area.\n'
+         'Generic values in the range of published GaAs chips. Not a specific foundry process.\n'
+         'Rpar=1g turns off the damping LTspice adds to inductors by default, which hides picosecond edges.', ';')
+    (ROOT/'ltspice'/'nltl_gaas.asc').write_text('\n'.join(['Version 4', 'SHEET 1 3400 2200']+w+o)+'\n', encoding='ascii')
 
 def meas(N, *extra):
     return '\n'.join([
@@ -101,7 +145,7 @@ def sic(fname, title, cfg, worst):
 
 if __name__ == '__main__':
     from sic import study
-    basic()
+    basic(); gaas_asc()
     for f, t, cfg in (('nltl_sic_direct.asc', 'NLTL with SiC diodes swapped in directly (exceeds dV/dt rating)', DIRECT),
                       ('nltl_sic_rated.asc', 'NLTL redesigned to stay inside the SiC diode ratings', RATED),
                       ('nltl_sic_fast.asc', 'Fast NLTL, two SiC diodes in series per section, inside ratings', FAST)):

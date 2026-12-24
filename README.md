@@ -1,13 +1,14 @@
 # Nonlinear Transmission Line Simulations
 
-Simulated nonlinear transmission lines (NLTLs) that sharpen an 8 ns rising edge at 300 V into 50 Ω. Each is modeled in LTspice and checked against a separate Python solver.
+Simulated nonlinear transmission lines (NLTLs) that sharpen rising edges into 50 Ω, from nanoseconds at 300 V to picoseconds at a few volts. Each is modeled in LTspice and checked against a separate Python solver.
 
-| Design | Output rise time | Within diode ratings? |
-|---|---|---|
-| Generic diode, 24 sections | 0.54 ns | Not a real part |
-| Real SiC diode, direct swap, 24 sections | 0.98 ns | No |
-| Real SiC diode, redesigned, 6 sections | 2.75 ns | Yes |
-| **Real SiC diode, fast, 22 sections, 2 in series** | **1.68 ns** | **Yes** |
+| Design | Input edge | Output edge | Output | Realistic part? |
+|---|---|---|---|---|
+| Generic diode, 24 sections | 8 ns | 0.54 ns | 300 V | No, ideal diode |
+| Real SiC diode, direct swap, 24 sections | 8 ns | 0.98 ns | 300 V | No, exceeds ratings |
+| Real SiC diode, redesigned, 6 sections | 8 ns | 2.75 ns | 300 V | Yes |
+| **Real SiC diode, fast, 22 sections, 2 in series** | 8 ns | **1.68 ns** | **300 V** | **Yes** |
+| **GaAs chip, 70 sections** | 20 ps | **1.46 ps** | **3.6 V** | **Generic values, in the published range** |
 
 ![Input and output waveforms](results/nltl_basic.png)
 
@@ -112,9 +113,41 @@ Each design was run 3,000 times with random part values: diode capacitance ±10%
 - **No board layout:** trace and inductor parasitics are not included, and they matter more for the fast design's 24 nH sections.
 - **Not built or measured:** all results are simulated.
 
+## Picosecond version
+
+![Input and picosecond output edge](results/nltl_gaas.png)
+
+Picosecond edges need a different technology: GaAs Schottky diodes built directly on a chip, with femtofarads of capacitance and almost no package inductance. The cost is voltage, because diodes that small break down at roughly 8 to 13 V.
+
+The model has 70 diodes along a high-impedance line. Diodes and spacing shrink toward the output (zero-bias capacitance 69 to 4.6 fF, spacing 171 to 11 µm), so the line can carry a faster edge as the edge sharpens.
+
+| Quantity | LTspice | Python |
+|---|---|---|
+| Output rise time, 10–90% | 1.46 ps | 1.45 ps |
+| Settled output | 3.65 V | 3.65 V |
+| Output peak | 4.45 V | 4.45 V |
+
+With fixed capacitors, the same line gives 21.5 ps.
+
+What limits it, from the Python model:
+
+| Change | Rise time |
+|---|---|
+| Base design, 5 V drive, 1.7 THz diodes | 1.45 ps |
+| 7 V drive | 1.02 ps |
+| 5 THz diodes | 0.78 ps |
+| No line resistance | 1.05 ps |
+| Twice the line resistance | 2.05 ps |
+
+Published chips land in the same range: 1.3 ps with 1.7 THz diodes [3], 0.93 ps at 7.2 V [4], and 0.68 ps at 3.7 V [5]. This model is not a copy of any of them.
+
+**LTspice note:** LTspice adds a damping resistor across inductors by default. At this scale it smears the edge to 16.6 ps. The schematic sets `Rpar=1g` on every inductor to turn it off.
+
+**Limitations:** line resistance is a constant 5 Ω/mm (assumed), while real skin-effect loss rises with frequency. Carrier velocity limits in the diodes, coupling into the chip surface and process variation are not included.
+
 ## Running it
 
-**LTspice:** open a schematic in `ltspice/`, run it, and plot `V(gen)` and the last node (`V(n24)`, `V(n22)` or `V(n6)`). In the SiC versions, `V(vj)` is the voltage across the most stressed diode. The settings are the `.param` lines on the schematic. The measurements appear in the log.
+**LTspice:** open a schematic in `ltspice/`, run it, and plot `V(gen)` and the last node (`V(n24)`, `V(n22)`, `V(n6)` or `V(n70)`). In the SiC versions, `V(vj)` is the voltage across the most stressed diode. The settings are the `.param` lines on the schematic. The measurements appear in the log.
 
 **Python:**
 
@@ -122,10 +155,11 @@ Each design was run 3,000 times with random part values: diode capacitance ±10%
 pip install -r requirements.txt
 python python/nltl.py    # generic diode
 python python/sic.py     # real SiC diode
+python python/gaas.py    # picosecond GaAs chip
 python python/limits.py  # speed limit and tolerance check, needs a C compiler
 ```
 
-Each prints its results and redraws its plot. `limits.py --search` also repeats the design search, which takes much longer. To change a design, edit `P` in `nltl.py` (12 or more sections) or `DIRECT`, `RATED` and `FAST` in `sic.py`, then run `python python/make_asc.py` to regenerate the schematics.
+Each prints its results and redraws its plot. `limits.py --search` also repeats the design search, which takes much longer. To change a design, edit `P` in `nltl.py` (12 or more sections) `DIRECT`, `RATED` and `FAST` in `sic.py`, or `G` in `gaas.py`, then run `python python/make_asc.py` to regenerate the schematics.
 
 ## Files
 
@@ -135,8 +169,10 @@ Each prints its results and redraws its plot. `limits.py --search` also repeats 
 | `ltspice/nltl_sic_direct.asc` | SiC diode, direct swap |
 | `ltspice/nltl_sic_rated.asc` | SiC diode, redesigned |
 | `ltspice/nltl_sic_fast.asc` | SiC diode, 2 in series |
+| `ltspice/nltl_gaas.asc` | GaAs chip, picoseconds |
 | `python/nltl.py` | Python solver, generic design and section sweep |
 | `python/sic.py` | Datasheet fit, SiC designs and ratings check |
+| `python/gaas.py` | Picosecond GaAs design |
 | `python/limits.py`, `python/nltl_fast.c` | Speed limit search and tolerance check |
 | `python/make_asc.py` | Generates the schematics from the Python parameters |
 | `results/` | Plots and the LTspice points used in them |
@@ -148,6 +184,7 @@ Each prints its results and redraws its plot. `limits.py --search` also repeats 
 - [x] Check part tolerance
 - [ ] Add board layout parasitics
 - [ ] Compare against the manufacturer's SPICE model
+- [ ] Add frequency-dependent loss to the GaAs line
 
 ## Scope
 
@@ -157,3 +194,6 @@ This is an independent, simulation-only study based on openly published circuit 
 
 1. R. Landauer, "Shock Waves in Nonlinear Transmission Lines and Their Effect on Parametric Amplification," *IBM Journal of Research and Development*, vol. 4, pp. 391–401, 1960.
 2. M. J. W. Rodwell et al., "Active and Nonlinear Wave Propagation Devices in Ultrafast Electronics and Optoelectronics," *Proceedings of the IEEE*, vol. 82, no. 7, pp. 1037–1059, 1994. [doi:10.1109/5.293161](https://doi.org/10.1109/5.293161)
+3. M. J. W. Rodwell et al., "Millimeter-Wave Network Analysis Using Nonlinear Transmission Lines," 1993. [PDF](https://web.ece.ucsb.edu/Faculty/rodwell/publications_and_presentations/publications/1993_8_4_rodwell_cornell.pdf)
+4. M. M. Dwyer, "Ultrafast High-Voltage Schottky Varactors for Nonlinear Transmission Line Terahertz Generation, Detection and Sensing," PhD dissertation, University of Wisconsin–Madison, 2017. [PDF](https://asset.library.wisc.edu/1711.dl/YFLBCQVTZLTPU8R/R/file-f4434.pdf)
+5. M. J. W. Rodwell, "Ultrafast Optoelectronics and Electronics," CLEO short course, 1999. [PDF](https://web.ece.ucsb.edu/Faculty/rodwell/publications_and_presentations/publications/cleo_Final.pdf)
